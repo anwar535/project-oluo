@@ -134,7 +134,7 @@ export function PlanViewer({ src, alt, open, onClose }: { src: string; alt: stri
           alt={alt}
           decoding="async"
           draggable={false}
-          className="max-h-full max-w-full object-contain will-change-transform"
+          className="h-full w-full object-contain will-change-transform"
           style={{ transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`, transformOrigin: "center" }}
         />
       </div>

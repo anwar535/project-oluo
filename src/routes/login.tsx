@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
-  head: () => ({ meta: [{ title: "تسجيل الدخول | علو العقارية" }] }),
+  head: () => ({ meta: [{ title: "تسجيل الدخول | علو العقارية" }, { name: "description", content: "تسجيل دخول المسؤولين لإدارة مشاريع علو العقارية." }, { property: "og:title", content: "تسجيل الدخول إلى علو العقارية" }, { property: "og:description", content: "دخول المسؤولين لإدارة المشاريع والوحدات." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
 });
 
 function LoginPage() {

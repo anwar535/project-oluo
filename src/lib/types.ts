@@ -22,7 +22,14 @@ export type UnitRow = {
   plan_image: string | null;
   sort_order: number;
   extra: Record<string, string>;
+  rooms?: Room[];
+  rooms_locked?: boolean;
+  plan_override?: string | null;
+  plan_locked?: boolean;
+  manual_fields?: string[];
 };
+
+export type Room = { name: string; count: number };
 
 export const PROJECT_STATUSES = [
   "متاح للبيع",

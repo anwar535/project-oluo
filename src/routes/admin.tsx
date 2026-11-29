@@ -6,10 +6,15 @@ import { useAuth } from "@/lib/useAuth";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { ProjectRow, UnitRow } from "@/lib/types";
 import { UNIT_STATUSES, PROJECT_STATUSES } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { AdminUnitPlans } from "@/components/project/AdminUnitPlans";
+import { BulkPlansDialog } from "@/components/project/BulkPlansDialog";
+import { preparePlan, uploadUnitPlan } from "@/components/project/plan-upload";
+import { isPriceCol } from "@/components/project/unit-utils";
 
 export const Route = createFileRoute("/admin")({
   component: AdminPage,
-  head: () => ({ meta: [{ title: "لوحة التحكم | علو العقارية" }] }),
+  head: () => ({ meta: [{ title: "لوحة التحكم | علو العقارية" }, { name: "description", content: "إدارة مشاريع علو ووحداتها والمخططات والمكونات." }, { property: "og:title", content: "لوحة تحكم علو العقارية" }, { property: "og:description", content: "إدارة الوحدات والمخططات والمكونات." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
 });
 
 function AdminPage() {
@@ -19,6 +24,8 @@ function AdminPage() {
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [tab, setTab] = useState<"data" | "plans">("data");
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && !session) navigate({ to: "/login" });
@@ -47,9 +54,9 @@ function AdminPage() {
         .eq("project_id", selectedProject)
         .order("sort_order");
       if (error) throw error;
-      return data as UnitRow[];
+      return data as unknown as UnitRow[];
     },
-    enabled: !!selectedProject,
+    enabled: !!selectedProject && isAdmin,
   });
 
   async function runSync() {
@@ -70,9 +77,19 @@ function AdminPage() {
   }
 
   async function updateUnit(id: string, patch: Partial<UnitRow>) {
-    const { error } = await supabase.from("units").update(patch).eq("id", id);
-    if (error) alert(error.message);
-    else refetchUnits();
+    const unit = units.find((item) => item.id === id);
+    const fields = [...(unit?.manual_fields ?? [])];
+    if (patch.status !== undefined) fields.push("status");
+    if (patch.extra && Object.keys(patch.extra).some((key) => isPriceCol(key) && patch.extra?.[key] !== unit?.extra[key])) fields.push("price");
+    const { error } = await supabase.from("units").update({ ...patch, manual_fields: [...new Set(fields)] }).eq("id", id);
+    if (error) { alert(error.message); throw error; }
+    await refreshUnits();
+  }
+
+  async function refreshUnits() {
+    await refetchUnits();
+    await qc.invalidateQueries({ queryKey: ["units", selectedProject] });
+    await qc.invalidateQueries({ queryKey: ["projects-stats"] });
   }
 
   async function updateProject(id: string, patch: Partial<ProjectRow>) {
@@ -82,53 +99,12 @@ function AdminPage() {
   }
 
   async function uploadPlan(unitId: string, file: File) {
-    const path = `${unitId}/${Date.now()}-${file.name}`;
-    const { error } = await supabase.storage.from("plans").upload(path, file, {
-      upsert: true,
-    });
-    if (error) return alert(error.message);
-    const { data } = supabase.storage.from("plans").getPublicUrl(path);
-    await updateUnit(unitId, { plan_image: data.publicUrl });
-  }
-
-  async function bulkUploadPlans(files: FileList) {
-    if (!selectedProject || files.length === 0) return;
-    setSyncMsg(null);
-    let matched = 0;
-    const unmatched: string[] = [];
-    const norm = (s: string) => s.replace(/\s+/g, "").toLowerCase();
-    const unitMap = new Map(units.map((u) => [norm(u.unit_number), u.id]));
-
-    for (const file of Array.from(files)) {
-      const base = file.name.replace(/\.[^.]+$/, "");
-      const baseN = norm(base);
-      let unitId: string | undefined;
-      const tokens = baseN.split(/[-_\s.()]+/).filter(Boolean);
-      for (let i = tokens.length - 1; i >= 0; i--) {
-        if (unitMap.has(tokens[i])) { unitId = unitMap.get(tokens[i]); break; }
-      }
-      if (!unitId) {
-        const candidates = [...unitMap.keys()]
-          .filter((un) => baseN.includes(un))
-          .sort((a, b) => b.length - a.length);
-        if (candidates[0]) unitId = unitMap.get(candidates[0]);
-      }
-      if (!unitId) { unmatched.push(file.name); continue; }
-      const path = `${unitId}/${Date.now()}-${file.name}`;
-      const { error } = await supabase.storage.from("plans").upload(path, file, { upsert: true });
-      if (error) { unmatched.push(`${file.name} (${error.message})`); continue; }
-      const { data } = supabase.storage.from("plans").getPublicUrl(path);
-      const { error: e2 } = await supabase.from("units").update({ plan_image: data.publicUrl }).eq("id", unitId);
-      if (e2) { unmatched.push(`${file.name} (${e2.message})`); continue; }
-      matched++;
-    }
-    refetchUnits();
-    setSyncMsg(
-      `تم ربط ${matched} مخطط بالوحدات.` +
-        (unmatched.length
-          ? ` لم تتم مطابقة: ${unmatched.slice(0, 5).join("، ")}${unmatched.length > 5 ? ` (+${unmatched.length - 5} ملف آخر)` : ""}`
-          : ""),
-    );
+    const unit = units.find((item) => item.id === unitId);
+    if (!unit) return;
+    try {
+      const plan = await preparePlan(file);
+      try { await uploadUnitPlan(unit, plan); await refreshUnits(); } finally { URL.revokeObjectURL(plan.preview); }
+    } catch (error) { alert(error instanceof Error ? error.message : "فشل الرفع"); }
   }
 
   async function uploadCover(projectId: string, file: File) {
@@ -199,6 +175,15 @@ function AdminPage() {
         {syncMsg && (
           <div className="mb-4 p-3 rounded-lg bg-accent/40 text-sm">{syncMsg}</div>
         )}
+
+        <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="إدارة المشاريع">
+          <Button role="tab" aria-selected={tab === "data"} variant={tab === "data" ? "default" : "outline"} onClick={() => setTab("data")}>بيانات المشاريع</Button>
+          <Button role="tab" aria-selected={tab === "plans"} variant={tab === "plans" ? "default" : "outline"} onClick={() => setTab("plans")}>المخططات والمكونات</Button>
+        </div>
+
+        {tab === "plans" && <div className="mb-6"><select aria-label="اختيار المشروع" value={selectedProject ?? ""} onChange={(e) => setSelectedProject(e.target.value || null)} className="mb-5 h-10 w-full max-w-sm rounded-md border border-border bg-background px-3"><option value="">اختر مشروعاً</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select>{projects.find((project) => project.id === selectedProject) && <AdminUnitPlans key={selectedProject} project={projects.find((project) => project.id === selectedProject) as ProjectRow} units={units} onRefresh={refreshUnits} />}</div>}
+
+        {tab === "data" && <>
 
         <section className="mb-8">
           <h2 className="text-lg font-bold mb-3">المشاريع</h2>
@@ -294,16 +279,7 @@ function AdminPage() {
                 وحدات مشروع {selectedProject}
               </h2>
               <div className="flex items-center gap-2">
-                <label className="px-3 py-1.5 rounded-lg bg-brand text-white text-xs cursor-pointer">
-                  رفع متعدد للمخططات
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => e.target.files && bulkUploadPlans(e.target.files)}
-                  />
-                </label>
+                <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}>رفع مخططات بالجملة</Button>
                 <button
                   onClick={addUnit}
                   className="px-3 py-1.5 rounded-lg bg-navy text-navy-foreground text-xs"
@@ -360,15 +336,15 @@ function AdminPage() {
                           رفع
                           <input
                             type="file"
-                            accept="image/*"
+                            accept=".png,.jpg,.jpeg,.webp,.pdf"
                             className="hidden"
                             onChange={(e) =>
                               e.target.files?.[0] && uploadPlan(u.id, e.target.files[0])
                             }
                           />
                         </label>
-                        {u.plan_image && (
-                          <a href={u.plan_image} target="_blank" rel="noreferrer" className="text-brand mr-2">
+                        {(u.plan_override || u.plan_image) && (
+                          <a href={u.plan_override || u.plan_image || ""} target="_blank" rel="noreferrer" className="text-brand mr-2">
                             عرض
                           </a>
                         )}
@@ -389,6 +365,8 @@ function AdminPage() {
 
           </section>
         )}
+        </>}
+        {bulkOpen && selectedProject && <BulkPlansDialog units={units} columns={projects.find((project) => project.id === selectedProject)?.columns ?? []} onClose={() => setBulkOpen(false)} onApplied={refreshUnits} />}
       </main>
     </div>
   );

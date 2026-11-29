@@ -4,6 +4,8 @@ import { BedDouble, Building2, ChevronLeft, ChevronRight, Layers3, MessageCircle
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { ProjectRow, UnitRow } from "@/lib/types";
 import { PlanViewer } from "./PlanViewer";
+import { UnitRooms } from "./UnitRooms";
+import { effectivePlan, isComponentsCol } from "./room-rules";
 import { StatusPill } from "./UnitsTable";
 import { featureChips, isAreaCol, isBuiltAreaCol, isFeaturesCol, isFloorCol, isLengthsCol, isPriceCol, isPrivateAreaCol, isRoomsCol, isVideoCol, statusStyle } from "./unit-utils";
 
@@ -70,7 +72,8 @@ export function UnitDetailsSheet({ unit, units, columns, project, onClose, onNav
   const area = unit && areaCol ? unit.extra?.[areaCol] : "";
   const whatsappText = unit ? `السلام عليكم، أرغب بالاستفسار عن ${project.name} - وحدة رقم ${unit.unit_number}${area ? ` - المساحة: ${area}` : ""}${price ? ` - السعر: ${price} ريال` : ""}` : "";
   const whatsappHref = `https://wa.me/${toIntl(UNIFIED_PHONE)}?text=${encodeURIComponent(whatsappText)}`;
-  const dataColumns = unit ? columns.filter((column) => !isPriceCol(column) && !isFeaturesCol(column) && !isVideoCol(column)) : [];
+  const plan = unit ? effectivePlan(unit) : null;
+  const dataColumns = unit ? columns.filter((column) => !isPriceCol(column) && !isFeaturesCol(column) && !isVideoCol(column) && !isComponentsCol(column)) : [];
   const featureColumns = unit ? columns.filter((column) => isFeaturesCol(column) && (unit.extra?.[column] ?? "").trim()) : [];
   const videoColumn = unit ? columns.find((column) => isVideoCol(column) && (unit.extra?.[column] ?? "").trim()) : undefined;
   const videoUrl = unit && videoColumn ? unit.extra?.[videoColumn] : undefined;
@@ -129,12 +132,14 @@ export function UnitDetailsSheet({ unit, units, columns, project, onClose, onNav
                 if (dx < 0 && next) onNavigate(next);
               }}
             >
-              {unit.plan_image && (
+              {plan && (
                 <button type="button" onClick={() => setPlanOpen(true)} className="group relative mt-1 block w-full overflow-hidden rounded-2xl border border-border bg-white" aria-label="تكبير مخطط الوحدة">
-                  <img src={unit.plan_image} alt={`مخطط الوحدة ${unit.unit_number}`} loading="lazy" decoding="async" className="max-h-[52vh] w-full object-contain" />
+                  <img src={plan} alt={`مخطط الوحدة ${unit.unit_number}`} loading="lazy" decoding="async" className="w-full object-contain" />
                   <span className="absolute bottom-3 left-3 rounded-full bg-navy/85 px-3 py-1.5 text-xs text-navy-foreground">اضغط للتكبير</span>
                 </button>
               )}
+
+              <UnitRooms rooms={unit.rooms ?? []} />
 
               {videoUrl && (
                 <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-brand to-brand/80 px-5 py-3 font-bold text-white shadow transition hover:opacity-95"><Video className="h-5 w-5" /> مشاهدة فيديو 3D للوحدة</a>
@@ -176,7 +181,7 @@ export function UnitDetailsSheet({ unit, units, columns, project, onClose, onNav
                 <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-100 px-5 font-bold text-emerald-700 transition hover:bg-emerald-200"><MessageCircle className="h-5 w-5" /> واتساب</a>
               </div>
             </div>
-            {unit.plan_image && <PlanViewer src={unit.plan_image} alt={`مخطط الوحدة ${unit.unit_number}`} open={planOpen} onClose={() => setPlanOpen(false)} />}
+            {plan && <PlanViewer src={plan} alt={`مخطط الوحدة ${unit.unit_number}`} open={planOpen} onClose={() => setPlanOpen(false)} />}
           </div>
         )}
       </SheetContent>

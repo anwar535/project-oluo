@@ -16,6 +16,7 @@ import { UnitsTable, MobileUnitsTable } from "@/components/project/UnitsTable";
 import { UnitsToolbar } from "@/components/project/UnitsToolbar";
 import { distinctUnitValues, isAreaCol, isFloorCol, isPriceCol, isRoomsCol, isVideoCol, lowestAvailablePrice, sortUnits, type StatusFilter, type UnitSort } from "@/components/project/unit-utils";
 import logo from "@/assets/logo.png";
+import { isComponentsCol } from "@/components/project/room-rules";
 
 export const Route = createFileRoute("/projects/$slug")({
   validateSearch: (search): { unit?: string } => ({
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/projects/$slug")({
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:url", content: `https://project-oluo.lovable.app/projects/${params.slug}` },
-        { property: "og:image", content: loaderData?.project.cover_image ?? "" },
+        ...(/^https:\/\//.test(loaderData?.project.cover_image ?? "") ? [{ property: "og:image", content: loaderData?.project.cover_image ?? "" }, { name: "twitter:image", content: loaderData?.project.cover_image ?? "" }] : []),
         { name: "twitter:card", content: "summary_large_image" },
       ],
     };
@@ -63,7 +64,7 @@ function ProjectPage() {
   const { project } = Route.useLoaderData();
   const { unit: unitParam } = Route.useSearch();
   const navigate = useNavigate({ from: "/projects/$slug" });
-  const columns = project.columns ?? [];
+  const columns = (project.columns ?? []).filter((column) => !isComponentsCol(column));
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("كل الحالات");
   const [search_, setSearch] = useState("");
   const [sort, setSort] = useState<UnitSort>("available");
@@ -79,7 +80,7 @@ function ProjectPage() {
     queryFn: async () => {
       const { data, error } = await supabase.from("units").select("*").eq("project_id", project.id).order("sort_order");
       if (error) throw error;
-      return data as UnitRow[];
+      return data as unknown as UnitRow[];
     },
     staleTime: 0,
     refetchOnMount: "always",

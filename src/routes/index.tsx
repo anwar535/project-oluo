@@ -19,6 +19,10 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "علو العقارية | مشاريع سكنية فاخرة في الرياض" },
+      { property: "og:title", content: "علو العقارية | مشاريع سكنية فاخرة في الرياض" },
+      { property: "og:description", content: "تصفح مشاريع علو العقارية: شقق وفلل سكنية فاخرة في الرياض." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       {
         name: "description",
         content: "تصفح مشاريع علو العقارية: شقق وفلل سكنية فاخرة بمواقع متميزة في الرياض.",

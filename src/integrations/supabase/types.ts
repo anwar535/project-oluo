@@ -104,9 +104,14 @@ export type Database = {
           extra: Json
           features: string | null
           id: string
+          manual_fields: string[]
           plan_image: string | null
+          plan_locked: boolean
+          plan_override: string | null
           price: string | null
           project_id: string
+          rooms: Json
+          rooms_locked: boolean
           sort_order: number
           status: string
           unit_number: string
@@ -120,9 +125,14 @@ export type Database = {
           extra?: Json
           features?: string | null
           id?: string
+          manual_fields?: string[]
           plan_image?: string | null
+          plan_locked?: boolean
+          plan_override?: string | null
           price?: string | null
           project_id: string
+          rooms?: Json
+          rooms_locked?: boolean
           sort_order?: number
           status?: string
           unit_number: string
@@ -136,9 +146,14 @@ export type Database = {
           extra?: Json
           features?: string | null
           id?: string
+          manual_fields?: string[]
           plan_image?: string | null
+          plan_locked?: boolean
+          plan_override?: string | null
           price?: string | null
           project_id?: string
+          rooms?: Json
+          rooms_locked?: boolean
           sort_order?: number
           status?: string
           unit_number?: string

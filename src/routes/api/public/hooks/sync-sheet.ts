@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { normalizeExtraValue, parseSheetDate } from "@/lib/sheet-normalize";
+import { isComponentsCol, parseRooms, sheetUnitPatch } from "@/components/project/room-rules";
+import type { Room, UnitRow } from "@/lib/types";
 
 const SHEET_ID = "1nSVfMa9OdZZUt9n9B-3CwX7KdjOqLOxy_5flkR2VfpU";
 const PROJECTS_META_TABS = ["projects", "projects "] as const;
@@ -37,6 +39,7 @@ type TabResult = {
     unit_number: string;
     status?: string;
     plan_image?: string;
+    rooms?: Room[];
     extra: Record<string, string>;
   }>;
 };
@@ -82,12 +85,13 @@ async function fetchTab(tab: string): Promise<TabResult | null> {
 
   const headers = headerRow.map((h) => h.trim().replace(/\s+/g, " "));
   // Classify headers
-  type HeaderRole = "unit_number" | "status" | "plan_image" | "extra" | "skip";
+  type HeaderRole = "unit_number" | "status" | "plan_image" | "rooms" | "extra" | "skip";
   const roles: HeaderRole[] = headers.map((h) => {
     if (!h) return "skip";
     if (isUnitNumberHeader(h)) return "unit_number";
     if (isStatusHeader(h)) return "status";
     if (isPlanImageHeader(h)) return "plan_image";
+    if (isComponentsCol(h)) return "rooms";
     return "extra";
   });
 
@@ -105,9 +109,11 @@ async function fetchTab(tab: string): Promise<TabResult | null> {
     let unitNumber = "";
     let status: string | undefined;
     let planImage: string | undefined;
+    let rooms: Room[] | undefined = roles.includes("rooms") ? [] : undefined;
     const extra: Record<string, string> = {};
     headers.forEach((h, i) => {
       const val = (r[i] ?? "").trim();
+      if (roles[i] === "rooms") { rooms = parseRooms(val); return; }
       if (!val) return;
       const role = roles[i];
       if (role === "unit_number") unitNumber = val;
@@ -116,7 +122,7 @@ async function fetchTab(tab: string): Promise<TabResult | null> {
       else if (role === "extra") extra[h] = normalizeExtraValue(h, val);
     });
     if (unitNumber) {
-      out.rows.push({ unit_number: unitNumber, status, plan_image: planImage, extra });
+      out.rows.push({ unit_number: unitNumber, status, plan_image: planImage, extra, ...(rooms !== undefined ? { rooms } : {}) });
     }
   }
   return out;
@@ -208,7 +214,7 @@ async function syncProjectsMeta(
     if (!key.id && !key.slug) continue;
     if (Object.keys(patch).length === 0) continue;
     const q = supabaseAdmin.from("projects").update(patch as any);
-    const { error: e } = key.id ? await q.eq("id", key.id) : await q.eq("slug", key.slug!);
+    const { error: e } = key.id ? await q.eq("id", key.id) : await q.eq("slug", key.slug ?? "");
     if (e) errors.push(`project ${key.id || key.slug}: ${e.message}`);
     else updated++;
   }
@@ -271,12 +277,13 @@ async function handler() {
         .eq("id", p.id);
       if (pErr) errors.push(`columns ${p.id}: ${pErr.message}`);
 
-      const { data: existing } = await supabaseAdmin
+      const { data: existing, error: existingError } = await supabaseAdmin
         .from("units")
-        .select("id, unit_number")
+        .select("*")
         .eq("project_id", p.id);
+      if (existingError) throw existingError;
       const existingMap = new Map(
-        (existing ?? []).map((u: any) => [u.unit_number, u.id]),
+        (existing ?? []).map((u) => [u.unit_number, u]),
       );
 
       for (let i = 0; i < result.rows.length; i++) {
@@ -290,18 +297,20 @@ async function handler() {
           extra: u.extra,
           sort_order: i,
         };
-        const existingId = existingMap.get(u.unit_number);
-        if (existingId) {
-          const patch: any = { ...payload };
+        const existingUnit = existingMap.get(u.unit_number);
+        const merged = sheetUnitPatch({ status: payload.status, extra: u.extra, ...(u.rooms !== undefined ? { rooms: u.rooms } : {}) }, existingUnit ? existingUnit as unknown as UnitRow : undefined);
+        if (existingUnit) {
+          const patch: any = { ...payload, ...merged };
+          if (existingUnit.manual_fields.includes("status")) delete patch.status;
           if (!u.plan_image) delete patch.plan_image;
           const { error: e } = await supabaseAdmin
             .from("units")
             .update(patch)
-            .eq("id", existingId);
+            .eq("id", existingUnit.id);
           if (e) errors.push(e.message);
           else updated++;
         } else {
-          const { error: e } = await supabaseAdmin.from("units").insert(payload);
+          const { error: e } = await supabaseAdmin.from("units").insert({ ...payload, ...merged });
           if (e) errors.push(e.message);
           else inserted++;
         }
