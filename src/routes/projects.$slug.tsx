@@ -8,6 +8,7 @@ import { formatNumber } from "@/lib/property-numbers";
 import { dict, langUrl, projectText, trUnitStatus, type Lang } from "@/lib/i18n";
 import { requestIsMobile, useI18n } from "@/lib/lang";
 import { projectQuery } from "@/lib/public-data.functions";
+import { whatsappUrl } from "@/lib/site";
 import { LangToggle } from "@/components/LangToggle";
 import { MobileContactBar } from "@/components/project/MobileContactBar";
 import { UnitCard } from "@/components/project/UnitCard";
@@ -93,7 +94,6 @@ function toIntl(phone: string) {
   return `966${digits}`;
 }
 const telHref = (phone: string) => `tel:+${toIntl(phone)}`;
-const waHref = (phone: string, text?: string) => `https://wa.me/${toIntl(phone)}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 const heroDelay = (seconds: number) => ({ animationDelay: `${seconds}s` });
 
 function ProjectPage() {
@@ -167,6 +167,9 @@ function ProjectPage() {
   const startingPrice = lowestAvailablePrice(units, priceCol);
   const active = unitParam ? units.find((unit) => unit.unit_number === unitParam) ?? null : null;
   const publicColumns = useMemo(() => columns.filter((column) => !isVideoCol(column)), [columns]);
+  // A selected status that no unit has any more falls back to all units.
+  const statusGone = statusFilter !== "كل الحالات" && !units.some((unit) => unit.status === statusFilter);
+  useEffect(() => { if (statusGone) setStatusFilter("كل الحالات"); }, [statusGone]);
   const hasActiveFilters = !!(search_.trim() || floorFilter || roomsFilter || statusFilter !== "كل الحالات" || sort !== "available");
   useEffect(() => { if (active) setSheetUsed(true); }, [active]);
 
@@ -226,14 +229,8 @@ function ProjectPage() {
           <h1 style={heroDelay(0.05)} className="animate-hero-text text-4xl font-black tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.75)] md:text-7xl">{primaryTitle}</h1>
           <p style={heroDelay(0.18)} className="animate-hero-text mt-3 text-base font-semibold text-brand drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:text-lg">{complexLabel}</p>
           <p style={heroDelay(0.28)} className="animate-hero-text mt-1 text-sm text-brand/90 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:text-base">{districtLine}</p>
-          <div style={heroDelay(0.42)} className="animate-hero-text mt-7 grid grid-cols-2 gap-2.5 text-start md:grid-cols-4 md:gap-3">
-            <HeroMetric label={t("total_units")} value={counts.total} />
-            <HeroMetric label={trUnitStatus("متاح", lang)} value={counts.available} tone="brand" />
-            <HeroMetric label={trUnitStatus("محجوز", lang)} value={counts.reserved} />
-            <HeroMetric label={trUnitStatus("مباع", lang)} value={counts.sold} />
-          </div>
           {startingPrice !== null && (
-            <p style={heroDelay(0.6)} className="animate-hero-text mt-4 text-sm font-bold text-brand md:text-base">{t("prices_from", { price: formatNumber(startingPrice) })}</p>
+            <p style={heroDelay(0.42)} className="animate-hero-text mt-4 text-sm font-bold text-brand md:text-base">{t("prices_from", { price: formatNumber(startingPrice) })}</p>
           )}
         </div>
       </header>
@@ -299,16 +296,7 @@ function ProjectPage() {
           <UnitDetailsSheet unit={active} units={visible} columns={columns} project={project} onClose={closeUnit} onNavigate={openUnit} />
         </Suspense>
       )}
-      <MobileContactBar phone={toIntl(UNIFIED_PHONE)} whatsappHref={waHref(UNIFIED_PHONE, projectMessage)} hidden={!!active || contactVisible} />
-    </div>
-  );
-}
-
-function HeroMetric({ label, value, tone = "default" }: { label: string; value: number; tone?: "default" | "brand" }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.18)] backdrop-blur-md">
-      <div className="mb-1 text-[11px] text-white/55">{label}</div>
-      <div className={`text-2xl font-black tabular-nums md:text-3xl ${tone === "brand" ? "text-brand" : "text-white"}`}>{value}</div>
+      <MobileContactBar phone={toIntl(UNIFIED_PHONE)} whatsappHref={whatsappUrl(projectMessage)} hidden={!!active || contactVisible} />
     </div>
   );
 }
@@ -323,7 +311,7 @@ function ContactRow({ label, phone, waText, highlight }: { label: string; phone:
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <a href={telHref(phone)} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-brand/40 px-4 text-sm font-medium text-brand transition hover:bg-brand/10"><Phone className="h-4 w-4" /> {t("call")}</a>
-        <a href={waHref(phone, waText)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-emerald-100 px-4 text-sm font-medium text-emerald-700 transition hover:bg-emerald-200"><MessageCircle className="h-4 w-4" /> {t("whatsapp")}</a>
+        <a href={whatsappUrl(waText)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-emerald-100 px-4 text-sm font-medium text-emerald-700 transition hover:bg-emerald-200"><MessageCircle className="h-4 w-4" /> {t("whatsapp")}</a>
       </div>
     </div>
   );

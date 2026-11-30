@@ -1,7 +1,12 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { UnitRow } from "@/lib/types";
-import { sortUnits, statusStyle } from "./unit-utils";
+import { sortUnits, statusStyle, visibleStatuses } from "./unit-utils";
+
+test("status chips: all units always shown, a status only when its count is above 0", () => {
+  assert.deepEqual(visibleStatuses({ "متاح": 5, "محجوز": 2, "مباع": 0, "غير متاح": 0 }), ["كل الحالات", "متاح", "محجوز"]);
+  assert.deepEqual(visibleStatuses({}), ["كل الحالات"]);
+});
 
 const unit = (id: string, status: string, price = "1,000,000"): UnitRow => ({
   id,

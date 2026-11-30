@@ -30,4 +30,7 @@ describe("bulk plan checks", () => {
   test("area tolerance is ±0.01", () => { assert.deepEqual(verifyPlanText(["A02", "135.48"], "A02", 135.47).warnings, []); assert.deepEqual(verifyPlanText(["A02", "135.49"], "A02", 135.47).warnings, ["area not verified"]); });
   test("maps labels and counts duplicates, without counting master twice", () => assert.deepEqual(extractRooms(["M.Bedroom", "Bedroom", "Bedroom", "Living", "Bath", "Bath"]), [{ name: "غرفة نوم رئيسية", count: 1 }, { name: "غرفة نوم", count: 2 }, { name: "صالة", count: 1 }, { name: "حمام", count: 2 }]));
   test("maps all requested labels and ignores appliance abbreviations", () => assert.deepEqual(extractRooms(["Dining Kitchen WC W.C Laundry Loundry Dressing STAIRS D.W W.M ELE. D"]), [{ name: "سفرة", count: 1 }, { name: "مطبخ", count: 1 }, { name: "دورة مياه", count: 2 }, { name: "غرفة غسيل", count: 2 }, { name: "غرفة ملابس", count: 1 }, { name: "سلم", count: 1 }]));
+});test("area units such as m2 on a plan are not read as a unit label", () => {
+  assert.deepEqual(verifyPlanText(["A02", "135.47 m2"], "A02", 135.47), { error: "", warnings: [] });
+  assert.equal(verifyPlanText(["A10", "88.87 m2"], "A03", 88.87).error, "label mismatch (found A10)");
 });

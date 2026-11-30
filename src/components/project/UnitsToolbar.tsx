@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { trFloor, trUnitStatus, type DictKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/lang";
-import { STATUS_OPTS, statusBtnActive, type StatusFilter, type UnitSort } from "./unit-utils";
+import { statusBtnActive, visibleStatuses, type StatusFilter, type UnitSort } from "./unit-utils";
 
 type Props = {
   search: string;
@@ -94,7 +94,7 @@ export function UnitsToolbar(props: Props) {
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {STATUS_OPTS.map((status) => {
+          {visibleStatuses(props.counts).map((status) => {
             const active = props.status === status;
             const count = status === "كل الحالات" ? props.total : props.counts[status] ?? 0;
             return (
@@ -105,7 +105,7 @@ export function UnitsToolbar(props: Props) {
                 onClick={() => props.onStatus(status)}
                 className={`h-8 shrink-0 rounded-full border px-3 text-xs font-medium transition ${active ? statusBtnActive(status) : "border-border bg-card hover:bg-muted"}`}
               >
-                {status === "كل الحالات" ? t("all_statuses") : trUnitStatus(status, lang)} <span className="tabular-nums">{count}</span>
+                {status === "كل الحالات" ? t("all_units") : trUnitStatus(status, lang)} <span className="tabular-nums">{count}</span>
               </button>
             );
           })}

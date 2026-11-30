@@ -6,6 +6,8 @@ export { isAreaCol, isPriceCol, parseNumber };
 
 export const STATUS_OPTS = ["كل الحالات", "متاح", "محجوز", "مباع", "غير متاح"] as const;
 export type StatusFilter = (typeof STATUS_OPTS)[number];
+/** Status chips to show: all units always, a status only while at least one unit has it. */
+export const visibleStatuses = (counts: Record<string, number>) => STATUS_OPTS.filter((status) => status === "كل الحالات" || (counts[status] ?? 0) > 0);
 export type UnitSort = "available" | "area-asc" | "area-desc" | "price-asc" | "price-desc" | "unit";
 
 export const isFeaturesCol = (label: string) => /مميزات|ميزة|ملاحظ|features|notes/i.test(label);

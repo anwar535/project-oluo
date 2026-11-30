@@ -5,6 +5,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import type { ProjectRow, UnitRow } from "@/lib/types";
 import { projectText, trFeature, trHeader } from "@/lib/i18n";
 import { useI18n } from "@/lib/lang";
+import { whatsappUrl } from "@/lib/site";
+import { LangToggle } from "@/components/LangToggle";
 import { UnitRooms } from "./UnitRooms";
 import { effectivePlan, isComponentsCol } from "./room-rules";
 import { StatusPill } from "./UnitsTable";
@@ -81,7 +83,7 @@ export function UnitDetailsSheet({ unit, units, columns, project, onClose, onNav
   const area = unit && areaCol ? unit.extra?.[areaCol] : "";
   const projectName = projectText(project, "name", lang);
   const whatsappText = unit ? `${t("wa_unit", { project: projectName, unit: unit.unit_number })}${area ? t("wa_area", { area }) : ""}${price ? t("wa_price", { price }) : ""}` : "";
-  const whatsappHref = `https://wa.me/${toIntl(UNIFIED_PHONE)}?text=${encodeURIComponent(whatsappText)}`;
+  const whatsappHref = whatsappUrl(whatsappText);
   const fullPlan = unit ? effectivePlan(unit) : null;
   const plan = fullPlan ? driveSized(fullPlan, 1200) : null;
   const planAlt = unit ? t("plan_alt", { unit: unit.unit_number }) : "";
@@ -115,7 +117,7 @@ export function UnitDetailsSheet({ unit, units, columns, project, onClose, onNav
               <div className="flex items-center justify-between gap-3 pe-10">
                 <div>
                   <SheetTitle className="text-xl">{t("unit_title", { unit: unit.unit_number })}</SheetTitle>
-                  <div className="mt-2"><StatusPill status={unit.status} /></div>
+                  <div className="mt-2 flex items-center gap-2"><StatusPill status={unit.status} /><LangToggle light /></div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button type="button" onClick={() => previous && onNavigate(previous)} disabled={!previous} className="inline-flex h-10 items-center gap-1 rounded-lg border border-border px-2.5 text-xs disabled:opacity-30" aria-label={t("prev_aria")}><ChevronRight className="h-4 w-4 ltr:rotate-180" /> {t("prev")}</button>

@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useI18n, writeLangCookie } from "@/lib/lang";
 
 /** Pill that switches Arabic/English, keeps every other URL parameter and remembers the choice. */
-export function LangToggle({ className = "" }: { className?: string }) {
+export function LangToggle({ className = "", light = false }: { className?: string; light?: boolean }) {
   const { lang, t } = useI18n();
   const other = lang === "en" ? "ar" : "en";
   const location = useLocation();
@@ -20,7 +20,7 @@ export function LangToggle({ className = "" }: { className?: string }) {
         writeLangCookie(other);
         void navigate({ to: ".", search: (previous) => ({ ...previous, lang: other }), replace: true, resetScroll: false });
       }}
-      className={`inline-flex h-9 items-center rounded-full border border-white/25 bg-white/10 px-3.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/20 ${className}`}
+      className={`inline-flex items-center rounded-full border text-xs font-bold transition ${light ? "h-7 border-border px-3 text-foreground hover:bg-muted" : "h-9 border-white/25 bg-white/10 px-3.5 text-white backdrop-blur-md hover:bg-white/20"} ${className}`}
     >
       {t("lang_switch")}
     </a>

@@ -30,7 +30,7 @@ export function sheetUnitPatch(incoming: { status: string; extra: Record<string,
 }
 
 export function verifyPlanText(texts: string[], unitLabel: string, area: number | null) {
-  const labels = texts.flatMap((text) => text.match(/(?<![A-Za-z0-9])[A-Za-z]{1,2}\s?-?\s?\d{1,3}(?![A-Za-z0-9])/g) ?? []);
+  const labels = texts.flatMap((text) => text.match(/(?<![A-Za-z0-9])[A-Za-z]{1,2}\s?-?\s?\d{1,3}(?![A-Za-z0-9])/g) ?? []).filter((label) => !/^m\s?[23]$/i.test(label)); // "m2" is an area unit, not a unit label
   const mismatch = labels.find((label) => normalizeUnitLabel(label) !== normalizeUnitLabel(unitLabel));
   const warnings: string[] = [];
   if (!labels.length) warnings.push("no unit label found");

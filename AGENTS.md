@@ -8,3 +8,4 @@
 - Keep every public UI string in `src/lib/i18n.ts` for both languages and translate stored Arabic data only at display time, so the sheet stays the single source of data.
 - Load public project and unit data through the server functions in `src/lib/public-data.functions.ts` from route loaders, so pages render with data and the sign-in client stays out of the first load.
 - Lazy-load the unit details sheet, plan viewer and all admin plan tools; public routes must not import them statically.
+- Build every WhatsApp link with `whatsappUrl()` from `src/lib/site.ts`, so the client's number and link format live in one tested place.
