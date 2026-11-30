@@ -21,15 +21,19 @@ export type Database = {
           cover_image: string | null
           created_at: string
           district: string | null
+          district_en: string | null
           id: string
           name: string
+          name_en: string | null
           price_valid_until: string | null
           sheet_tab: string | null
           slug: string
           sort_order: number
           status: string
           tagline: string | null
+          tagline_en: string | null
           type: string | null
+          type_en: string | null
           updated_at: string
         }
         Insert: {
@@ -38,15 +42,19 @@ export type Database = {
           cover_image?: string | null
           created_at?: string
           district?: string | null
+          district_en?: string | null
           id: string
           name: string
+          name_en?: string | null
           price_valid_until?: string | null
           sheet_tab?: string | null
           slug: string
           sort_order?: number
           status?: string
           tagline?: string | null
+          tagline_en?: string | null
           type?: string | null
+          type_en?: string | null
           updated_at?: string
         }
         Update: {
@@ -55,15 +63,19 @@ export type Database = {
           cover_image?: string | null
           created_at?: string
           district?: string | null
+          district_en?: string | null
           id?: string
           name?: string
+          name_en?: string | null
           price_valid_until?: string | null
           sheet_tab?: string | null
           slug?: string
           sort_order?: number
           status?: string
           tagline?: string | null
+          tagline_en?: string | null
           type?: string | null
+          type_en?: string | null
           updated_at?: string
         }
         Relationships: []

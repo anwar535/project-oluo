@@ -88,8 +88,8 @@ function AdminPage() {
 
   async function refreshUnits() {
     await refetchUnits();
-    await qc.invalidateQueries({ queryKey: ["units", selectedProject] });
-    await qc.invalidateQueries({ queryKey: ["projects-stats"] });
+    await qc.invalidateQueries({ queryKey: ["project"] });
+    await qc.invalidateQueries({ queryKey: ["projects"] });
   }
 
   async function updateProject(id: string, patch: Partial<ProjectRow>) {

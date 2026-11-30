@@ -1,4 +1,5 @@
 import { isAreaCol, isPriceCol, parseNumber } from "@/lib/property-numbers";
+import { splitFeatures, trFloor, translateFeature, type Lang } from "@/lib/i18n";
 import type { UnitRow } from "@/lib/types";
 
 export { isAreaCol, isPriceCol, parseNumber };
@@ -18,14 +19,14 @@ export const isLengthsCol = (label: string) => /الأطوال|الاطوال|le
 export function statusStyle(status: string) {
   switch (status) {
     case "متاح":
-      return { border: "border-emerald-500", side: "border-r-emerald-500", overlay: "", hidePrice: false };
+      return { border: "border-emerald-500", side: "border-s-emerald-500", overlay: "", hidePrice: false };
     case "محجوز":
-      return { border: "border-amber-500", side: "border-r-amber-500", overlay: "bg-amber-500/10", hidePrice: true };
+      return { border: "border-amber-500", side: "border-s-amber-500", overlay: "bg-amber-500/10", hidePrice: true };
     case "مباع":
-      return { border: "border-red-500", side: "border-r-red-500", overlay: "bg-red-500/10", hidePrice: true };
+      return { border: "border-red-500", side: "border-s-red-500", overlay: "bg-red-500/10", hidePrice: true };
     case "غير متاح":
     default:
-      return { border: "border-gray-400", side: "border-r-gray-400", overlay: "bg-gray-500/10", hidePrice: true };
+      return { border: "border-gray-400", side: "border-s-gray-400", overlay: "bg-gray-500/10", hidePrice: true };
   }
 }
 
@@ -39,11 +40,11 @@ export function statusBtnActive(status: string) {
   }
 }
 
-export function featureChips(value: string | null | undefined) {
-  return (value ?? "")
-    .split(/\s*(?:\+|\||،|\r?\n|\s+-\s+)\s*/)
-    .map((item) => item.trim())
-    .filter(Boolean);
+export const featureChips = splitFeatures;
+
+/** Google Drive thumbnails accept a width hint; other image URLs are returned unchanged. */
+export function driveSized(url: string, width: number) {
+  return /^https:\/\/drive\.google\.com\/thumbnail\?/.test(url) ? url.replace(/([?&]sz=)w\d+/, `$1w${width}`) : url;
 }
 
 export function distinctUnitValues(units: UnitRow[], column?: string) {
@@ -100,4 +101,12 @@ export function lowestAvailablePrice(units: UnitRow[], priceCol?: string) {
     .map((unit) => parseNumber(unit.extra?.[priceCol]))
     .filter((price): price is number => price !== null);
   return prices.length ? Math.min(...prices) : null;
+}
+
+/** Cell text as displayed: stored Arabic values are translated only for English visitors. */
+export function cellText(column: string, value: string | null | undefined, lang: Lang) {
+  if (!value || lang !== "en") return value ?? "";
+  if (isFloorCol(column)) return trFloor(value, lang);
+  if (isFeaturesCol(column)) return translateFeature(value, lang);
+  return value;
 }

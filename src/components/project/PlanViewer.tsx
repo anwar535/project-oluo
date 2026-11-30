@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minus, Plus, RotateCcw, X } from "lucide-react";
+import { useI18n } from "@/lib/lang";
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 5;
@@ -18,7 +19,10 @@ type Gesture = {
   distance: number;
 };
 
-export function PlanViewer({ src, alt, open, onClose }: { src: string; alt: string; open: boolean; onClose: () => void }) {
+/** `src` is the image already on screen; `fullSrc` is the sharper version fetched only while zooming. */
+export function PlanViewer({ src, fullSrc = src, alt, open, onClose }: { src: string; fullSrc?: string; alt: string; open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(src);
   const [transform, setTransform] = useState({ scale: 1, x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -42,6 +46,14 @@ export function PlanViewer({ src, alt, open, onClose }: { src: string; alt: stri
       window.removeEventListener("keydown", onKey);
     };
   }, [open, src]);
+  useEffect(() => {
+    setShown(src);
+    if (!open || fullSrc === src) return;
+    const sharp = new Image();
+    sharp.onload = () => setShown(fullSrc);
+    sharp.src = fullSrc;
+    return () => { sharp.onload = null; };
+  }, [open, src, fullSrc]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -73,12 +85,12 @@ export function PlanViewer({ src, alt, open, onClose }: { src: string; alt: stri
   return createPortal(
     <div className="pointer-events-auto fixed inset-0 z-[100] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label={alt} onTouchStart={(event) => event.stopPropagation()} onTouchEnd={(event) => event.stopPropagation()}>
       <div className="relative z-10 flex items-center justify-between gap-2 border-b border-white/10 bg-black/80 p-3" style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}>
-        <button type="button" onClick={onClose} className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/20 px-4 text-sm" aria-label="إغلاق المخطط"><X className="h-5 w-5" /> إغلاق</button>
+        <button type="button" onClick={onClose} className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/20 px-4 text-sm" aria-label={t("close_plan_aria")}><X className="h-5 w-5" /> {t("close")}</button>
         <div className="flex items-center gap-1" dir="ltr">
-          <button type="button" onClick={() => zoomBy(0.75)} disabled={transform.scale <= MIN_SCALE} className="grid h-11 w-11 place-items-center rounded-lg border border-white/20 disabled:opacity-30" aria-label="تصغير"><Minus className="h-5 w-5" /></button>
+          <button type="button" onClick={() => zoomBy(0.75)} disabled={transform.scale <= MIN_SCALE} className="grid h-11 w-11 place-items-center rounded-lg border border-white/20 disabled:opacity-30" aria-label={t("zoom_out")}><Minus className="h-5 w-5" /></button>
           <span className="w-12 text-center text-xs tabular-nums">{Math.round(transform.scale * 100)}%</span>
-          <button type="button" onClick={() => zoomBy(1.33)} disabled={transform.scale >= MAX_SCALE} className="grid h-11 w-11 place-items-center rounded-lg border border-white/20 disabled:opacity-30" aria-label="تكبير"><Plus className="h-5 w-5" /></button>
-          <button type="button" onClick={() => update(1)} className="grid h-11 w-11 place-items-center rounded-lg border border-white/20" aria-label="إعادة ضبط التكبير"><RotateCcw className="h-4 w-4" /></button>
+          <button type="button" onClick={() => zoomBy(1.33)} disabled={transform.scale >= MAX_SCALE} className="grid h-11 w-11 place-items-center rounded-lg border border-white/20 disabled:opacity-30" aria-label={t("zoom_in")}><Plus className="h-5 w-5" /></button>
+          <button type="button" onClick={() => update(1)} className="grid h-11 w-11 place-items-center rounded-lg border border-white/20" aria-label={t("zoom_reset")}><RotateCcw className="h-4 w-4" /></button>
         </div>
       </div>
       <div
@@ -130,7 +142,7 @@ export function PlanViewer({ src, alt, open, onClose }: { src: string; alt: stri
         onPointerCancel={(event) => { pointers.current.delete(event.pointerId); if (pointers.current.size) beginGesture(); }}
       >
         <img
-          src={src}
+          src={shown}
           alt={alt}
           decoding="async"
           draggable={false}
@@ -138,7 +150,7 @@ export function PlanViewer({ src, alt, open, onClose }: { src: string; alt: stri
           style={{ transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`, transformOrigin: "center" }}
         />
       </div>
-      <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/65 px-3 py-1.5 text-[11px] text-white/70" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>انقر مرتين أو استخدم إصبعين للتكبير، واسحب للتحريك</p>
+      <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/65 px-3 py-1.5 text-[11px] text-white/70" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>{t("viewer_hint")}</p>
     </div>,
     document.body,
   );

@@ -33,3 +33,12 @@ describe("unit sorting", () => {
     assert.deepEqual(sortUnits(units, "price-asc", "المساحة", "السعر").map((item) => item.id), ["3", "2", "1", "4"]);
   });
 });
+
+describe("plan image sizes", () => {
+  test("requests a Drive thumbnail at the given width and leaves other URLs alone", async () => {
+    const { driveSized } = await import("./unit-utils");
+    assert.equal(driveSized("https://drive.google.com/thumbnail?id=abc&sz=w2000", 1200), "https://drive.google.com/thumbnail?id=abc&sz=w1200");
+    assert.equal(driveSized("https://drive.google.com/thumbnail?sz=w1600&id=abc", 2400), "https://drive.google.com/thumbnail?sz=w2400&id=abc");
+    assert.equal(driveSized("https://example.com/plan.png?sz=w2000", 1200), "https://example.com/plan.png?sz=w2000");
+  });
+});

@@ -69,7 +69,7 @@ export async function preparePlan(file: File): Promise<PreparedPlan> {
   return { blob, preview: URL.createObjectURL(blob), texts, pdf };
 }
 export async function uploadUnitPlan(unit: UnitRow, plan: PreparedPlan, rooms?: Room[]) {
-  const path = `${unit.project_id}/${unit.unit_number}.png`;
+  const path = `unit-plans/${unit.project_id}/${unit.unit_number}.png`;
   const { error } = await supabase.storage.from(PLAN_BUCKET).upload(path, plan.blob, { upsert: true, contentType: "image/png", cacheControl: "3600" });
   if (error) throw new Error(`تعذر رفع المخطط: ${error.message}`);
   const { data } = supabase.storage.from(PLAN_BUCKET).getPublicUrl(path);

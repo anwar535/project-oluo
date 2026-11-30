@@ -1,36 +1,55 @@
-import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { MessageCircle, Phone } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { useIsMobile } from "@/hooks/use-mobile";
-import type { ProjectRow, UnitRow } from "@/lib/types";
-import { formatPriceValidityNotice } from "@/lib/sheet-normalize";
+import type { UnitRow } from "@/lib/types";
+import { priceValidity } from "@/lib/sheet-normalize";
 import { formatNumber } from "@/lib/property-numbers";
+import { dict, langUrl, projectText, trUnitStatus, type Lang } from "@/lib/i18n";
+import { requestIsMobile, useI18n } from "@/lib/lang";
+import { projectQuery } from "@/lib/public-data.functions";
+import { LangToggle } from "@/components/LangToggle";
 import { MobileContactBar } from "@/components/project/MobileContactBar";
 import { UnitCard } from "@/components/project/UnitCard";
-import { UnitDetailsSheet } from "@/components/project/UnitDetailsSheet";
 import { UnitGridSkeleton } from "@/components/project/UnitGridSkeleton";
 import { UnitsTable, MobileUnitsTable } from "@/components/project/UnitsTable";
 import { UnitsToolbar } from "@/components/project/UnitsToolbar";
-import { distinctUnitValues, isAreaCol, isFloorCol, isPriceCol, isRoomsCol, isVideoCol, lowestAvailablePrice, sortUnits, type StatusFilter, type UnitSort } from "@/components/project/unit-utils";
+import { cellText, distinctUnitValues, driveSized, isAreaCol, isFloorCol, isPriceCol, isRoomsCol, isVideoCol, lowestAvailablePrice, sortUnits, type StatusFilter, type UnitSort } from "@/components/project/unit-utils";
 import logo from "@/assets/logo.png";
-import { isComponentsCol } from "@/components/project/room-rules";
+import { effectivePlan, isComponentsCol } from "@/components/project/room-rules";
+
+// The details sheet (and the plan viewer inside it) loads on first use, not with the page.
+const loadSheet = () => import("@/components/project/UnitDetailsSheet").then((module) => ({ default: module.UnitDetailsSheet }));
+const UnitDetailsSheet = lazy(loadSheet);
+
+const origin = (url: string | null | undefined) => {
+  try { return url ? new URL(url).origin : null; } catch { return null; }
+};
 
 export const Route = createFileRoute("/projects/$slug")({
-  validateSearch: (search): { unit?: string } => ({
-    ...(typeof search.unit === "string" && search.unit.trim() ? { unit: search.unit } : {}),
-  }),
-  component: ProjectPage,
-  loader: async ({ params }) => {
-    const { data, error } = await supabase.from("projects").select("*").eq("slug", params.slug).maybeSingle();
-    if (error || !data) throw notFound();
-    return { project: data as ProjectRow };
+  validateSearch: (search: Record<string, unknown>): { unit?: string } => {
+    const unit = search["unit"];
+    const value = typeof unit === "number" ? String(unit) : typeof unit === "string" ? unit.trim() : "";
+    return value ? { unit: value } : {};
+  },
+  loaderDeps: ({ search }) => ({ unit: search.unit }),
+  loader: async ({ params, context, deps }) => {
+    const data = await context.queryClient.ensureQueryData(projectQuery(params.slug));
+    if (!data) throw notFound();
+    const openUnit = deps.unit ? data.units.find((unit) => unit.unit_number === deps.unit) : undefined;
+    const plan = openUnit ? effectivePlan(openUnit) : null;
+    return { data, loadedAt: Date.now(), lang: context.lang, mobile: requestIsMobile(), planPreload: plan ? driveSized(plan, 1200) : null };
   },
   head: ({ loaderData, params }) => {
-    const title = `${loaderData?.project.name ?? "المشروع"} | علو العقارية`;
-    const description = `${loaderData?.project.tagline ?? ""} — ${loaderData?.project.district ?? ""}`;
+    const lang: Lang = loaderData?.lang ?? "ar";
+    const project = loaderData?.data.project;
+    const brand = dict[lang].brand;
+    if (!project) return { meta: [{ title: `${dict[lang].project_fallback} | ${brand}` }, { name: "robots", content: "noindex" }] };
+    const path = `/projects/${params.slug}`;
+    const title = `${projectText(project, "name", lang)} | ${brand}`;
+    const description = [projectText(project, "tagline", lang), projectText(project, "district", lang)].filter(Boolean).join(" — ");
+    const cover = /^https:\/\//.test(project.cover_image ?? "") ? project.cover_image : null;
+    const preconnect = [...new Set([origin(cover), origin(loaderData.planPreload), ...(origin(loaderData.planPreload) === "https://drive.google.com" ? ["https://lh3.googleusercontent.com"] : [])])].filter((value): value is string => !!value);
     return {
       meta: [
         { title },
@@ -38,15 +57,31 @@ export const Route = createFileRoute("/projects/$slug")({
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
-        { property: "og:url", content: `https://project-oluo.lovable.app/projects/${params.slug}` },
-        ...(/^https:\/\//.test(loaderData?.project.cover_image ?? "") ? [{ property: "og:image", content: loaderData?.project.cover_image ?? "" }, { name: "twitter:image", content: loaderData?.project.cover_image ?? "" }] : []),
+        { property: "og:url", content: langUrl(path, lang) },
+        { property: "og:locale", content: lang === "en" ? "en_US" : "ar_SA" },
+        ...(cover ? [{ property: "og:image", content: cover }, { name: "twitter:image", content: cover }] : []),
         { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [
+        { rel: "canonical", href: langUrl(path, lang) },
+        { rel: "alternate", hrefLang: "ar", href: langUrl(path, "ar") },
+        { rel: "alternate", hrefLang: "en", href: langUrl(path, "en") },
+        { rel: "alternate", hrefLang: "x-default", href: langUrl(path, "ar") },
+        ...preconnect.map((href) => ({ rel: "preconnect", href })),
+        ...(loaderData.planPreload ? [{ rel: "preload", as: "image", href: loaderData.planPreload, fetchPriority: "high" as const }] : []),
       ],
     };
   },
-  notFoundComponent: () => <div className="flex min-h-screen items-center justify-center"><p className="text-muted-foreground">المشروع غير موجود.</p></div>,
-  errorComponent: ({ error }) => <div className="p-10 text-center text-destructive">{String(error)}</div>,
+  component: ProjectPage,
+  pendingComponent: () => <div className="mx-auto max-w-7xl px-3 py-10 sm:px-6"><UnitGridSkeleton /></div>,
+  notFoundComponent: () => <PageMessage text="project_not_found" />,
+  errorComponent: () => <PageMessage text="load_error" />,
 });
+
+function PageMessage({ text }: { text: "project_not_found" | "load_error" }) {
+  const { t } = useI18n();
+  return <div className="flex min-h-screen items-center justify-center"><p className="text-muted-foreground">{t(text)}</p></div>;
+}
 
 const CONTACT_PHONES = ["0570020095", "0570020093", "0554745500"];
 const UNIFIED_PHONE = "9200022287";
@@ -59,35 +94,38 @@ function toIntl(phone: string) {
 }
 const telHref = (phone: string) => `tel:+${toIntl(phone)}`;
 const waHref = (phone: string, text?: string) => `https://wa.me/${toIntl(phone)}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+const heroDelay = (seconds: number) => ({ animationDelay: `${seconds}s` });
 
 function ProjectPage() {
-  const { project } = Route.useLoaderData();
+  const loaded = Route.useLoaderData();
+  const { slug } = Route.useParams();
   const { unit: unitParam } = Route.useSearch();
-  const navigate = useNavigate({ from: "/projects/$slug" });
-  const columns = (project.columns ?? []).filter((column) => !isComponentsCol(column));
+  const navigate = Route.useNavigate();
+  const { lang, t } = useI18n();
+  const { data } = useQuery({ ...projectQuery(slug), initialData: loaded.data, initialDataUpdatedAt: loaded.loadedAt });
+  const { project, units } = data ?? loaded.data;
+  const columns = useMemo(() => (project.columns ?? []).filter((column) => !isComponentsCol(column)), [project.columns]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("كل الحالات");
   const [search_, setSearch] = useState("");
   const [sort, setSort] = useState<UnitSort>("available");
   const [floorFilter, setFloorFilter] = useState("");
   const [roomsFilter, setRoomsFilter] = useState("");
-  const [view, setView] = useState<"grid" | "table">("table");
+  // The server guesses phone or desktop from the request so the first paint already has the right layout.
+  const [isMobile, setIsMobile] = useState(loaded.mobile);
+  const [view, setView] = useState<"grid" | "table">(loaded.mobile ? "grid" : "table");
   const [contactVisible, setContactVisible] = useState(false);
+  const [sheetUsed, setSheetUsed] = useState(false);
   const contactRef = useRef<HTMLElement>(null);
-  const isMobile = useIsMobile();
 
-  const { data: units = [], isLoading } = useQuery({
-    queryKey: ["units", project.id],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("units").select("*").eq("project_id", project.id).order("sort_order");
-      if (error) throw error;
-      return data as unknown as UnitRow[];
-    },
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-  });
-
-  useEffect(() => setView(isMobile ? "grid" : "table"), [isMobile]);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px)");
+    const apply = () => { setIsMobile(query.matches); setView(query.matches ? "grid" : "table"); };
+    if (query.matches !== loaded.mobile) apply();
+    query.addEventListener("change", apply);
+    const warm = window.setTimeout(() => void loadSheet(), 3000);
+    return () => { query.removeEventListener("change", apply); window.clearTimeout(warm); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const element = contactRef.current;
     if (!element) return;
@@ -110,13 +148,14 @@ function ProjectPage() {
       if (floorFilter && floorCol && unit.extra?.[floorCol]?.trim() !== floorFilter) return false;
       if (roomsFilter && roomsCol && unit.extra?.[roomsCol]?.trim() !== roomsFilter) return false;
       if (query) {
-        const haystack = `${unit.unit_number} ${Object.values(unit.extra ?? {}).join(" ")}`.toLowerCase();
+        const shown = lang === "en" ? `${trUnitStatus(unit.status, lang)} ${columns.map((column) => cellText(column, unit.extra?.[column], lang)).join(" ")}` : "";
+        const haystack = `${unit.unit_number} ${Object.values(unit.extra ?? {}).join(" ")} ${shown}`.toLowerCase();
         if (!haystack.includes(query)) return false;
       }
       return true;
     });
     return sortUnits(filtered, sort, areaCol, priceCol);
-  }, [units, statusFilter, search_, floorFilter, roomsFilter, floorCol, roomsCol, sort, areaCol, priceCol]);
+  }, [units, statusFilter, search_, floorFilter, roomsFilter, floorCol, roomsCol, sort, areaCol, priceCol, lang, columns]);
 
   const counts = useMemo(() => ({
     total: units.length,
@@ -129,16 +168,13 @@ function ProjectPage() {
   const active = unitParam ? units.find((unit) => unit.unit_number === unitParam) ?? null : null;
   const publicColumns = useMemo(() => columns.filter((column) => !isVideoCol(column)), [columns]);
   const hasActiveFilters = !!(search_.trim() || floorFilter || roomsFilter || statusFilter !== "كل الحالات" || sort !== "available");
+  useEffect(() => { if (active) setSheetUsed(true); }, [active]);
 
   const openUnit = (unit: UnitRow) => {
-    void navigate({ replace: true, search: (previous) => ({ ...previous, unit: unit.unit_number }) });
+    void navigate({ replace: true, resetScroll: false, search: (previous) => ({ ...previous, unit: unit.unit_number }) });
   };
   const closeUnit = () => {
-    void navigate({ replace: true, search: (previous) => {
-      const next = { ...previous };
-      delete next.unit;
-      return next;
-    } });
+    void navigate({ replace: true, resetScroll: false, search: ({ unit: _closed, ...rest }) => rest });
   };
   const resetFilters = () => {
     setSearch("");
@@ -148,49 +184,56 @@ function ProjectPage() {
     setSort("available");
   };
 
-  const primaryTitle = /^مشروع/.test(project.name) ? project.name : `مشروع ${project.name}`;
-  const complexLabel = project.category === "Villas" ? "مجمع فلل فاخرة" : "مجمع شقق سكنية فاخرة";
+  const arabicTitle = /^مشروع/.test(project.name) ? project.name : `مشروع ${project.name}`;
+  const projectName = projectText(project, "name", lang);
+  const primaryTitle = lang === "en" && project.name_en?.trim() ? project.name_en.trim() : arabicTitle;
+  const complexLabel = (lang === "en" && project.type_en?.trim()) || t(project.category === "Villas" ? "complex_villas" : "complex_apartments");
   const districtLine = (() => {
+    const english = lang === "en" ? project.district_en?.trim() : "";
+    if (english) return /riyadh/i.test(english) ? english : `${english}, ${t("riyadh")}`;
     const district = (project.district ?? "").trim();
-    if (!district) return "الرياض";
+    if (!district) return t("riyadh");
     let value = district;
     if (!/^حي\s/.test(value)) value = `حي ${value}`;
     if (!/الرياض\s*$/.test(value)) value = `${value} - الرياض`;
     return value;
   })();
+  const validity = priceValidity(project.price_valid_until);
+  const validityText = validity.state === "valid" ? t("price_valid", { date: validity.date }) : t(validity.state === "expired" ? "price_expired" : "price_none");
+  const projectMessage = t("wa_project", { project: projectName });
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="group relative w-full overflow-hidden bg-black text-white">
         {project.cover_image && (
-          <motion.img
+          <img
             src={project.cover_image}
-            alt={project.name}
-            loading="eager"
+            alt={projectName}
+            width={1600}
+            height={900}
             fetchPriority="high"
-            initial={{ scale: 1.06, opacity: 0 }}
-            animate={{ scale: 1, opacity: 0.92 }}
-            transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-105"
+            decoding="async"
+            className="animate-hero-image absolute inset-0 h-full w-full object-cover opacity-[0.92] transition-transform duration-[900ms] ease-out group-hover:scale-105"
           />
         )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-black/55 to-black" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black via-black/70 to-transparent" />
-        <div className="pointer-events-none absolute left-4 top-4 z-10 inline-flex select-none items-center animate-fade-in-up md:left-6 md:top-6">
-          <img src={logo} alt="علو" className="h-10 w-auto md:h-12" style={{ filter: "brightness(0) invert(1)" }} draggable={false} />
+        <div className="pointer-events-none absolute end-4 top-4 z-10 inline-flex select-none items-center animate-fade-in-up md:end-6 md:top-6">
+          <img src={logo} alt={t("brand")} width={43} height={48} className="h-10 w-auto md:h-12" style={{ filter: "brightness(0) invert(1)" }} draggable={false} />
         </div>
+        <LangToggle className="absolute start-4 top-4 z-10 md:start-6 md:top-6" />
         <div className="relative mx-auto flex min-h-[66vh] max-w-7xl flex-col justify-end px-5 pb-8 pt-16 text-center sm:px-6 md:min-h-[76vh] md:pb-12 md:pt-28">
-          <motion.h1 initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.05, ease: [0.16, 1, 0.3, 1] }} className="text-4xl font-black tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.75)] md:text-7xl">{primaryTitle}</motion.h1>
-          <motion.p initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.18, ease: [0.16, 1, 0.3, 1] }} className="mt-3 text-base font-semibold text-brand drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:text-lg">{complexLabel}</motion.p>
-          <motion.p initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.28, ease: [0.16, 1, 0.3, 1] }} className="mt-1 text-sm text-brand/90 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:text-base">{districtLine}</motion.p>
-          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65, delay: 0.42, ease: [0.16, 1, 0.3, 1] }} className="mt-7 grid grid-cols-2 gap-2.5 text-right md:grid-cols-4 md:gap-3">
-            <HeroMetric label="إجمالي الوحدات" value={counts.total} />
-            <HeroMetric label="متاح" value={counts.available} tone="brand" />
-            <HeroMetric label="محجوز" value={counts.reserved} />
-            <HeroMetric label="مباع" value={counts.sold} />
-          </motion.div>
+          <h1 style={heroDelay(0.05)} className="animate-hero-text text-4xl font-black tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.75)] md:text-7xl">{primaryTitle}</h1>
+          <p style={heroDelay(0.18)} className="animate-hero-text mt-3 text-base font-semibold text-brand drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:text-lg">{complexLabel}</p>
+          <p style={heroDelay(0.28)} className="animate-hero-text mt-1 text-sm text-brand/90 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:text-base">{districtLine}</p>
+          <div style={heroDelay(0.42)} className="animate-hero-text mt-7 grid grid-cols-2 gap-2.5 text-start md:grid-cols-4 md:gap-3">
+            <HeroMetric label={t("total_units")} value={counts.total} />
+            <HeroMetric label={trUnitStatus("متاح", lang)} value={counts.available} tone="brand" />
+            <HeroMetric label={trUnitStatus("محجوز", lang)} value={counts.reserved} />
+            <HeroMetric label={trUnitStatus("مباع", lang)} value={counts.sold} />
+          </div>
           {startingPrice !== null && (
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="mt-4 text-sm font-bold text-brand md:text-base">الأسعار تبدأ من {formatNumber(startingPrice)} ريال</motion.p>
+            <p style={heroDelay(0.6)} className="animate-hero-text mt-4 text-sm font-bold text-brand md:text-base">{t("prices_from", { price: formatNumber(startingPrice) })}</p>
           )}
         </div>
       </header>
@@ -220,10 +263,10 @@ function ProjectPage() {
       )}
 
       <main className="mx-auto mt-6 max-w-7xl animate-fade-in-up px-3 pb-24 sm:px-6">
-        {isLoading ? <UnitGridSkeleton /> : units.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground">لا توجد وحدات معروضة حالياً لهذا المشروع.</div>
+        {units.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground">{t("no_units")}</div>
         ) : visible.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground">لا توجد وحدات مطابقة للبحث.</div>
+          <div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground">{t("no_match")}</div>
         ) : view === "table" ? (
           isMobile ? <MobileUnitsTable units={visible} columns={publicColumns} onOpen={openUnit} /> : <UnitsTable units={visible} columns={publicColumns} onOpen={openUnit} />
         ) : (
@@ -234,25 +277,29 @@ function ProjectPage() {
       </main>
 
       <section className="mx-auto max-w-7xl animate-fade-in-up px-6">
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-5 py-4 text-right text-xs leading-7 text-amber-900 sm:text-sm">
-          • {formatPriceValidityNotice(project.price_valid_until)}.<br />
-          • جميع المعلومات المذكورة تقديرية، والمعتمد هي البيانات الواردة في الوثائق الصادرة من الجهات الرسمية.
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-5 py-4 text-start text-xs leading-7 text-amber-900 sm:text-sm">
+          • {validityText}.<br />
+          • {t("note_estimates")}
         </div>
       </section>
 
       <section ref={contactRef} id="contact" className="mt-10 animate-fade-in-up border-t border-border bg-muted/40">
         <div className="mx-auto max-w-3xl px-6 py-10">
-          <h2 className="text-center text-xl font-bold text-navy">تواصل معنا</h2>
+          <h2 className="text-center text-xl font-bold text-navy">{t("contact_title")}</h2>
           <div className="mx-auto mb-6 mt-2 h-0.5 w-16 rounded-full bg-brand" />
           <div className="space-y-3">
-            <ContactRow label="الرقم الموحد" phone={UNIFIED_PHONE} waText={`السلام عليكم، أرغب بالاستفسار عن ${project.name}`} highlight />
-            {CONTACT_PHONES.map((phone, index) => <ContactRow key={phone} label={index === 0 ? "للحجز والاستفسار" : "\u00A0"} phone={phone} waText={`السلام عليكم، أرغب بالاستفسار عن ${project.name}`} />)}
+            <ContactRow label={t("unified_number")} phone={UNIFIED_PHONE} waText={projectMessage} highlight />
+            {CONTACT_PHONES.map((phone, index) => <ContactRow key={phone} label={index === 0 ? t("booking") : "\u00A0"} phone={phone} waText={projectMessage} />)}
           </div>
         </div>
       </section>
 
-      <UnitDetailsSheet unit={active} units={visible} columns={columns} project={project} onClose={closeUnit} onNavigate={openUnit} />
-      <MobileContactBar phone={toIntl(UNIFIED_PHONE)} whatsappHref={waHref(UNIFIED_PHONE, `السلام عليكم، أرغب بالاستفسار عن ${project.name}`)} hidden={!!active || contactVisible} />
+      {(active || sheetUsed) && (
+        <Suspense fallback={null}>
+          <UnitDetailsSheet unit={active} units={visible} columns={columns} project={project} onClose={closeUnit} onNavigate={openUnit} />
+        </Suspense>
+      )}
+      <MobileContactBar phone={toIntl(UNIFIED_PHONE)} whatsappHref={waHref(UNIFIED_PHONE, projectMessage)} hidden={!!active || contactVisible} />
     </div>
   );
 }
@@ -267,15 +314,16 @@ function HeroMetric({ label, value, tone = "default" }: { label: string; value: 
 }
 
 function ContactRow({ label, phone, waText, highlight }: { label: string; phone: string; waText?: string; highlight?: boolean }) {
+  const { t } = useI18n();
   return (
     <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${highlight ? "border-brand/40 bg-brand/5" : "border-border bg-card"}`}>
-      <div className="min-w-0 text-right">
+      <div className="min-w-0 text-start">
         <div className="mb-0.5 text-[11px] text-muted-foreground">{label}</div>
         <div className="text-lg font-bold tracking-wider sm:text-xl" dir="ltr">{phone}</div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <a href={telHref(phone)} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-brand/40 px-4 text-sm font-medium text-brand transition hover:bg-brand/10"><Phone className="h-4 w-4" /> اتصال</a>
-        <a href={waHref(phone, waText)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-emerald-100 px-4 text-sm font-medium text-emerald-700 transition hover:bg-emerald-200"><MessageCircle className="h-4 w-4" /> واتساب</a>
+        <a href={telHref(phone)} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-brand/40 px-4 text-sm font-medium text-brand transition hover:bg-brand/10"><Phone className="h-4 w-4" /> {t("call")}</a>
+        <a href={waHref(phone, waText)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-emerald-100 px-4 text-sm font-medium text-emerald-700 transition hover:bg-emerald-200"><MessageCircle className="h-4 w-4" /> {t("whatsapp")}</a>
       </div>
     </div>
   );

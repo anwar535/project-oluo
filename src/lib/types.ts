@@ -12,6 +12,10 @@ export type ProjectRow = {
   sort_order: number;
   columns: string[];
   price_valid_until: string | null;
+  name_en?: string | null;
+  type_en?: string | null;
+  tagline_en?: string | null;
+  district_en?: string | null;
 };
 
 export type UnitRow = {

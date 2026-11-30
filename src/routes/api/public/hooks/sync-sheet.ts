@@ -145,6 +145,8 @@ const PROJECT_FIELD_MAP: Record<string, string> = {
   "sheet_tab": "sheet_tab", "تبويب الجدول": "sheet_tab",
   "sort_order": "sort_order", "الترتيب": "sort_order",
   "price_valid_until": "price_valid_until", "سريان الأسعار حتى": "price_valid_until",
+  // English display fields; an empty cell keeps the stored value.
+  "name_en": "name_en", "type_en": "type_en", "tagline_en": "tagline_en", "district_en": "district_en",
 };
 
 async function checkFallbackSafety(): Promise<{ safe: true } | { safe: false; reason: string }> {

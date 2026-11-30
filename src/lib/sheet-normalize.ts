@@ -76,14 +76,19 @@ export function todayInRiyadh(now: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+/** Price validity as seen today in Riyadh; the page words it in the visitor's language. */
+export function priceValidity(priceValidUntil: string | null | undefined, now: Date = new Date()) {
+  if (!priceValidUntil) return { state: "none" as const, date: "" };
+  const iso = priceValidUntil.slice(0, 10);
+  return { state: iso < todayInRiyadh(now) ? ("expired" as const) : ("valid" as const), date: iso.replace(/-/g, "/") };
+}
+
 export function formatPriceValidityNotice(
   priceValidUntil: string | null | undefined,
   now: Date = new Date(),
 ): string {
-  if (!priceValidUntil) return "الأسعار قابلة للتغيير دون إشعار مسبق";
-  const iso = priceValidUntil.slice(0, 10);
-  if (iso < todayInRiyadh(now)) {
-    return "انتهى سريان الأسعار، يرجى التواصل مع المبيعات للتأكيد";
-  }
-  return `تسري الأسعار حتى تاريخ ${iso.replace(/-/g, "/")}`;
+  const { state, date } = priceValidity(priceValidUntil, now);
+  if (state === "none") return "الأسعار قابلة للتغيير دون إشعار مسبق";
+  if (state === "expired") return "انتهى سريان الأسعار، يرجى التواصل مع المبيعات للتأكيد";
+  return `تسري الأسعار حتى تاريخ ${date}`;
 }
