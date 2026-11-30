@@ -2,6 +2,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Room, UnitRow } from "@/lib/types";
 
 export type PreparedPlan = { blob: Blob; preview: string; texts: string[]; pdf: boolean };
+// Reuse the existing public bucket with admin-only write policies.
+const PLAN_BUCKET = "plans";
 const MAX_BYTES = 1_500_000;
 function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("تعذر تجهيز الصورة")), "image/png"));
@@ -68,9 +70,9 @@ export async function preparePlan(file: File): Promise<PreparedPlan> {
 }
 export async function uploadUnitPlan(unit: UnitRow, plan: PreparedPlan, rooms?: Room[]) {
   const path = `${unit.project_id}/${unit.unit_number}.png`;
-  const { error } = await supabase.storage.from("unit-plans").upload(path, plan.blob, { upsert: true, contentType: "image/png", cacheControl: "3600" });
+  const { error } = await supabase.storage.from(PLAN_BUCKET).upload(path, plan.blob, { upsert: true, contentType: "image/png", cacheControl: "3600" });
   if (error) throw new Error(`تعذر رفع المخطط: ${error.message}`);
-  const { data } = supabase.storage.from("unit-plans").getPublicUrl(path);
+  const { data } = supabase.storage.from(PLAN_BUCKET).getPublicUrl(path);
   const { error: updateError } = await supabase.from("units").update({ plan_override: `${data.publicUrl}?v=${Date.now()}`, plan_locked: true, ...(rooms ? { rooms } : {}) }).eq("id", unit.id);
   if (updateError) throw updateError;
 }
