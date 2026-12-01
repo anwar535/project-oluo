@@ -8,4 +8,6 @@
 - Keep every public UI string in `src/lib/i18n.ts` for both languages and translate stored Arabic data only at display time, so the sheet stays the single source of data.
 - Load public project and unit data through the server functions in `src/lib/public-data.functions.ts` from route loaders, so pages render with data and the sign-in client stays out of the first load.
 - Lazy-load the unit details sheet, plan viewer and all admin plan tools; public routes must not import them statically.
-- Build every WhatsApp link with `whatsappUrl()` from `src/lib/site.ts`, so the client's number and link format live in one tested place.
+- Build every WhatsApp link with `whatsappUrl(message, phone)` from `src/lib/site.ts`; use its default for unified contacts and `toIntl(phone)` for sales rows, so destination selection and local-mobile conversion stay tested and shared.
+- Keep unified phone constants and mobile conversion in `src/lib/site.ts`, so display and call links cannot drift between public views.
+- Format public price cells with `formatPrice()` and parse price aggregates with `parsePrice()` from `src/lib/property-numbers.ts`, so separator handling stays consistent without rewriting stored data.

@@ -1,4 +1,4 @@
-import { isAreaCol, isPriceCol, parseNumber } from "@/lib/property-numbers";
+import { formatPrice, isAreaCol, isPriceCol, parseNumber, parsePrice } from "@/lib/property-numbers";
 import { splitFeatures, trFloor, translateFeature, type Lang } from "@/lib/i18n";
 import type { UnitRow } from "@/lib/types";
 
@@ -100,13 +100,14 @@ export function lowestAvailablePrice(units: UnitRow[], priceCol?: string) {
   if (!priceCol) return null;
   const prices = units
     .filter((unit) => unit.status === "متاح")
-    .map((unit) => parseNumber(unit.extra?.[priceCol]))
+    .map((unit) => parsePrice(unit.extra?.[priceCol]))
     .filter((price): price is number => price !== null);
   return prices.length ? Math.min(...prices) : null;
 }
 
 /** Cell text as displayed: stored Arabic values are translated only for English visitors. */
 export function cellText(column: string, value: string | null | undefined, lang: Lang) {
+  if (isPriceCol(column)) return formatPrice(value);
   if (!value || lang !== "en") return value ?? "";
   if (isFloorCol(column)) return trFloor(value, lang);
   if (isFeaturesCol(column)) return translateFeature(value, lang);

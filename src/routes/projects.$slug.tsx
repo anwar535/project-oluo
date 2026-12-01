@@ -8,7 +8,7 @@ import { formatNumber } from "@/lib/property-numbers";
 import { dict, langUrl, projectText, trUnitStatus, type Lang } from "@/lib/i18n";
 import { requestIsMobile, useI18n } from "@/lib/lang";
 import { projectQuery } from "@/lib/public-data.functions";
-import { whatsappUrl } from "@/lib/site";
+import { toIntl, UNIFIED_PHONE, whatsappUrl } from "@/lib/site";
 import { LangToggle } from "@/components/LangToggle";
 import { MobileContactBar } from "@/components/project/MobileContactBar";
 import { UnitCard } from "@/components/project/UnitCard";
@@ -85,14 +85,6 @@ function PageMessage({ text }: { text: "project_not_found" | "load_error" }) {
 }
 
 const CONTACT_PHONES = ["0570020095", "0570020093", "0554745500"];
-const UNIFIED_PHONE = "9200022287";
-
-function toIntl(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.startsWith("966")) return digits;
-  if (digits.startsWith("0")) return `966${digits.slice(1)}`;
-  return `966${digits}`;
-}
 const telHref = (phone: string) => `tel:+${toIntl(phone)}`;
 const heroDelay = (seconds: number) => ({ animationDelay: `${seconds}s` });
 
@@ -311,7 +303,7 @@ function ContactRow({ label, phone, waText, highlight }: { label: string; phone:
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <a href={telHref(phone)} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-brand/40 px-4 text-sm font-medium text-brand transition hover:bg-brand/10"><Phone className="h-4 w-4" /> {t("call")}</a>
-        <a href={whatsappUrl(waText)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-emerald-100 px-4 text-sm font-medium text-emerald-700 transition hover:bg-emerald-200"><MessageCircle className="h-4 w-4" /> {t("whatsapp")}</a>
+        <a href={whatsappUrl(waText, toIntl(phone))} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-emerald-100 px-4 text-sm font-medium text-emerald-700 transition hover:bg-emerald-200"><MessageCircle className="h-4 w-4" /> {t("whatsapp")}</a>
       </div>
     </div>
   );

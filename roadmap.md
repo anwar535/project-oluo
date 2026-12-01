@@ -8,4 +8,10 @@
 
 # Phase 3 follow-up
 - [x] Hero stat cards removed; first chip renamed to "جميع الوحدات" / "All units", empty status chips hidden
-- [x] Every WhatsApp button uses the shared link helper with the client's number
+- [x] WhatsApp buttons use the shared helper: unified contacts default to 920022287; sales contacts use their own international mobile numbers
+
+# Contact and price corrections
+- [x] Official unified number corrected to 920022287 for display, calls and default WhatsApp
+- [x] Sales WhatsApp destinations restored with tested local-mobile conversion
+- [x] Public price cells and minimum-price parsing use Western thousands separators without changing stored data
+- [x] Verified 67 tests, preview build and real desktop/mobile contact links, table/card prices and open-unit details

@@ -1,3 +1,5 @@
+import { toWesternDigits } from "./sheet-normalize";
+
 // Helpers for turning free-text spreadsheet-style unit columns (price / area)
 // into numbers we can animate, plus the column-matching heuristics shared
 // with the project detail page.
@@ -24,6 +26,22 @@ export function formatNumber(n: number) {
   return Math.round(n).toLocaleString("en-US");
 }
 
+/** Parse prices without changing stored sheet values; reject placeholders and prose. */
+export function parsePrice(raw: string | null | undefined): number | null {
+  const text = toWesternDigits(raw ?? "").trim();
+  if (!text || !/^[\d\s,٬،.٫]+$/.test(text)) return null;
+  const normalized = text.replace(/[\s,٬،]/g, "").replace(/٫/g, ".");
+  const digits = /^\d{1,3}(\.\d{3})+$/.test(normalized) ? normalized.replace(/\./g, "") : normalized;
+  if (!/^\d+(\.\d+)?$/.test(digits)) return null;
+  const value = Number(digits);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export function formatPrice(raw: string | null | undefined): string {
+  const value = parsePrice(raw);
+  return value === null ? "—" : formatNumber(value);
+}
+
 export type UnitLite = {
   project_id: string;
   status: string;
@@ -48,7 +66,7 @@ export function computeProjectStats(
   const areaCol = (columns ?? []).find(isAreaCol);
 
   const prices = priceCol
-    ? units.map((u) => parseNumber(u.extra?.[priceCol])).filter((n): n is number => n !== null)
+    ? units.map((u) => parsePrice(u.extra?.[priceCol])).filter((n): n is number => n !== null)
     : [];
   const areas = areaCol
     ? units.map((u) => parseNumber(u.extra?.[areaCol])).filter((n): n is number => n !== null)

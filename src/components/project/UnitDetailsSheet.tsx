@@ -5,7 +5,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import type { ProjectRow, UnitRow } from "@/lib/types";
 import { projectText, trFeature, trHeader } from "@/lib/i18n";
 import { useI18n } from "@/lib/lang";
-import { whatsappUrl } from "@/lib/site";
+import { toIntl, UNIFIED_PHONE, whatsappUrl } from "@/lib/site";
+import { formatPrice } from "@/lib/property-numbers";
 import { LangToggle } from "@/components/LangToggle";
 import { UnitRooms } from "./UnitRooms";
 import { effectivePlan, isComponentsCol } from "./room-rules";
@@ -15,8 +16,6 @@ import { cellText, driveSized, featureChips, isAreaCol, isBuiltAreaCol, isFeatur
 const loadViewer = () => import("./PlanViewer").then((module) => ({ default: module.PlanViewer }));
 const PlanViewer = lazy(loadViewer);
 
-const UNIFIED_PHONE = "9200022287";
-const toIntl = (phone: string) => phone.startsWith("0") ? `966${phone.slice(1)}` : phone.startsWith("966") ? phone : `966${phone}`;
 const telHref = `tel:+${toIntl(UNIFIED_PHONE)}`;
 
 function specIcon(label: string): LucideIcon {
@@ -79,10 +78,10 @@ export function UnitDetailsSheet({ unit, units, columns, project, onClose, onNav
 
   const priceCol = columns.find(isPriceCol);
   const areaCol = columns.find(isAreaCol);
-  const price = unit && priceCol && !statusStyle(unit.status).hidePrice ? unit.extra?.[priceCol] : "";
+  const price = unit && priceCol && !statusStyle(unit.status).hidePrice ? formatPrice(unit.extra?.[priceCol]) : "—";
   const area = unit && areaCol ? unit.extra?.[areaCol] : "";
   const projectName = projectText(project, "name", lang);
-  const whatsappText = unit ? `${t("wa_unit", { project: projectName, unit: unit.unit_number })}${area ? t("wa_area", { area }) : ""}${price ? t("wa_price", { price }) : ""}` : "";
+  const whatsappText = unit ? `${t("wa_unit", { project: projectName, unit: unit.unit_number })}${area ? t("wa_area", { area }) : ""}${price !== "—" ? t("wa_price", { price }) : ""}` : "";
   const whatsappHref = whatsappUrl(whatsappText);
   const fullPlan = unit ? effectivePlan(unit) : null;
   const plan = fullPlan ? driveSized(fullPlan, 1200) : null;
@@ -162,7 +161,7 @@ export function UnitDetailsSheet({ unit, units, columns, project, onClose, onNav
 
               <div className="mt-5 rounded-2xl border border-brand/30 bg-brand/10 p-4 text-center">
                 <div className="text-xs text-muted-foreground">{priceCol ? trHeader(priceCol, lang) : t("price")}</div>
-                <div className={`mt-1 text-3xl font-black tabular-nums ${price ? "text-brand" : "text-muted-foreground"}`}>{price || "—"}</div>
+                <div className={`mt-1 text-3xl font-black tabular-nums ${price !== "—" ? "text-brand" : "text-muted-foreground"}`}>{price}</div>
               </div>
 
               {dataColumns.length > 0 && (

@@ -1,5 +1,6 @@
 import { ArrowLeft, BedDouble, Building2, Layers3, Ruler, Scan } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { formatPrice } from "@/lib/property-numbers";
 import { trFeature, trHeader } from "@/lib/i18n";
 import { useI18n } from "@/lib/lang";
 import type { UnitRow } from "@/lib/types";
@@ -10,7 +11,7 @@ export function UnitCard({ unit, columns, onOpen }: { unit: UnitRow; columns: st
   const { lang, t } = useI18n();
   const style = statusStyle(unit.status);
   const priceCol = columns.find(isPriceCol);
-  const price = priceCol ? unit.extra?.[priceCol] : "";
+  const price = formatPrice(priceCol ? unit.extra?.[priceCol] : "");
   const areaCol = columns.find(isAreaCol);
   const builtCol = columns.find(isBuiltAreaCol);
   const privateCol = columns.find(isPrivateAreaCol);
@@ -62,8 +63,8 @@ export function UnitCard({ unit, columns, onOpen }: { unit: UnitRow; columns: st
       <div className="mt-auto pt-5">
         <div className="border-t border-border pt-4">
           <div className="text-xs text-muted-foreground">{priceCol ? trHeader(priceCol, lang) : t("price")}</div>
-          <div className={`mt-1 text-2xl font-black tabular-nums ${style.hidePrice || !price ? "text-muted-foreground" : "text-brand"}`}>
-            {style.hidePrice || !price ? "—" : price}
+          <div className={`mt-1 text-2xl font-black tabular-nums ${style.hidePrice || price === "—" ? "text-muted-foreground" : "text-brand"}`}>
+            {style.hidePrice ? "—" : price}
           </div>
         </div>
         <button type="button" onClick={(event) => { event.stopPropagation(); onOpen(); }} className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-navy px-4 text-sm font-bold text-navy-foreground transition group-hover:bg-brand group-hover:text-brand-foreground">

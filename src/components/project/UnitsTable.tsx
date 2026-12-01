@@ -1,6 +1,7 @@
 import { trHeader, trUnitStatus } from "@/lib/i18n";
 import { useI18n } from "@/lib/lang";
 import type { UnitRow } from "@/lib/types";
+import { formatPrice } from "@/lib/property-numbers";
 import { cellText, isAreaCol, isFeaturesCol, isPriceCol, statusStyle } from "./unit-utils";
 
 export function StatusPill({ status }: { status: string }) {
@@ -39,7 +40,7 @@ export function UnitsTable({ units, columns, onOpen }: TableProps) {
                 <td className={`${cell} whitespace-nowrap px-1.5 font-bold sm:px-4`}>{unit.unit_number}</td>
                 {columns.map((column) => {
                   const value = cellText(column, unit.extra?.[column], lang);
-                  const hiddenPrice = isPriceCol(column) && (style.hidePrice || !value);
+                  const hiddenPrice = isPriceCol(column) && (style.hidePrice || value === "—");
                   return (
                     <td key={column} className={`${cell} break-words px-1.5 sm:px-4 ${isFeaturesCol(column) ? "hidden max-w-[260px] truncate text-muted-foreground md:table-cell" : ""}`} title={isFeaturesCol(column) ? value : undefined}>
                       {isPriceCol(column) ? hiddenPrice ? <span className="text-muted-foreground">—</span> : <span className="whitespace-nowrap font-bold text-brand">{value}</span> : value || "—"}
@@ -72,12 +73,12 @@ export function MobileUnitsTable({ units, columns, onOpen }: TableProps) {
           {units.map((unit) => {
             const style = statusStyle(unit.status);
             const area = areaCol ? unit.extra?.[areaCol] : "";
-            const price = priceCol ? unit.extra?.[priceCol] : "";
+            const price = formatPrice(priceCol ? unit.extra?.[priceCol] : "");
             return (
               <tr key={unit.id} onClick={() => onOpen(unit)} className={`cursor-pointer active:bg-muted/60 ${style.overlay}`}>
                 <td className={`truncate border-s-4 bg-card px-1 py-2.5 font-bold ${style.border}`}>{unit.unit_number}</td>
                 <td className="truncate bg-card px-1 py-2.5">{area || "—"}</td>
-                <td className="truncate bg-card px-1 py-2.5">{style.hidePrice || !price ? <span className="text-muted-foreground">—</span> : <span className="font-bold text-brand">{price}</span>}</td>
+                <td className="truncate bg-card px-1 py-2.5">{style.hidePrice || price === "—" ? <span className="text-muted-foreground">—</span> : <span className="font-bold text-brand">{price}</span>}</td>
                 <td className="bg-card px-1 py-2.5"><StatusPill status={unit.status} /></td>
               </tr>
             );
