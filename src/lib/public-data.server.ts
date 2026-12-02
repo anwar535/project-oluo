@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { computeProjectStats, type ProjectStats, type UnitLite } from "@/lib/property-numbers";
+import { computeProjectStats, isSalesStageCol, stripAdminOnly, type ProjectStats, type UnitLite } from "@/lib/property-numbers";
 import type { ProjectRow, UnitRow } from "@/lib/types";
 
 const PROJECT_COLUMNS = "id,slug,name,category,type,tagline,district,status,cover_image,sheet_tab,sort_order,columns,price_valid_until,name_en,type_en,tagline_en,district_en";
@@ -30,7 +30,7 @@ export async function loadHome(): Promise<(ProjectRow & ProjectStats)[]> {
   if (units.error) throw new Error(units.error.message);
   const byProject = new Map<string, UnitLite[]>();
   for (const unit of units.data as UnitLite[]) byProject.set(unit.project_id, [...(byProject.get(unit.project_id) ?? []), unit]);
-  return (projects.data as unknown as ProjectRow[]).map((project) => ({ ...project, ...computeProjectStats(byProject.get(project.id) ?? [], project.columns) }));
+  return (projects.data as unknown as ProjectRow[]).map((project) => ({ ...project, columns: (project.columns ?? []).filter((column) => !isSalesStageCol(column)), ...computeProjectStats(byProject.get(project.id) ?? [], project.columns) }));
 }
 
 export async function loadProject(slug: string): Promise<{ project: ProjectRow; units: UnitRow[] } | null> {
@@ -40,5 +40,5 @@ export async function loadProject(slug: string): Promise<{ project: ProjectRow; 
   if (!project) return null;
   const units = await client.from("units").select(UNIT_COLUMNS).eq("project_id", project.id).order("sort_order");
   if (units.error) throw new Error(units.error.message);
-  return { project: project as unknown as ProjectRow, units: units.data as unknown as UnitRow[] };
+  return stripAdminOnly(project as unknown as ProjectRow, units.data as unknown as UnitRow[]);
 }

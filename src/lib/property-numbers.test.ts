@@ -20,3 +20,12 @@ test("project minimum price uses the same separator-aware parsing", () => {
   assert.equal(stats.minPrice, 1430000);
   assert.equal(stats.maxPrice, 1530000);
 });
+test("sales-phase column is removed from public project columns and unit values", async () => {
+  const { stripAdminOnly } = await import("./property-numbers");
+  const result = stripAdminOnly(
+    { columns: ["الدور", "السعر", "مراحل البيع"] },
+    [{ extra: { "الدور": "أرضي", "السعر": "1430000", "مراحل البيع": "المرحلة الأولى" } }],
+  );
+  assert.deepEqual(result.project.columns, ["الدور", "السعر"]);
+  assert.deepEqual(result.units[0]?.extra, { "الدور": "أرضي", "السعر": "1430000" });
+});

@@ -81,3 +81,16 @@ export function computeProjectStats(
     totalUnits: units.length,
   };
 }
+
+/** Sales-phase columns are internal: shown in the admin area only, never sent to public pages. */
+export const isSalesStageCol = (label: string) => /مراحل\s*البيع|مرحلة\s*البيع|sales?\s*(stage|phase)/i.test(label);
+
+/** Drops admin-only columns from a project's column list and from each unit's values. */
+export function stripAdminOnly<P extends { columns: string[] | null }, U extends { extra: Record<string, string> | null }>(project: P, units: U[]) {
+  const hidden = (project.columns ?? []).filter(isSalesStageCol);
+  if (!hidden.length) return { project, units };
+  return {
+    project: { ...project, columns: (project.columns ?? []).filter((column) => !isSalesStageCol(column)) },
+    units: units.map((unit) => ({ ...unit, extra: Object.fromEntries(Object.entries(unit.extra ?? {}).filter(([key]) => !isSalesStageCol(key))) })),
+  };
+}
