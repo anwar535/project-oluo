@@ -63,7 +63,9 @@ function AdminPage() {
     setSyncing(true);
     setSyncMsg(null);
     try {
-      const res = await fetch("/api/public/hooks/sync-sheet", { method: "POST" });
+      const { data: auth } = await supabase.auth.getSession();
+      const res = await fetch("/api/public/hooks/sync-sheet", { method: "POST", headers: { Authorization: `Bearer ${auth.session?.access_token ?? ""}` } });
+      if (res.status === 401 || res.status === 403) throw new Error("غير مصرح");
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "خطأ في المزامنة");
       setSyncMsg(`تمت المزامنة: ${json.inserted} جديد، ${json.updated} محدث`);

@@ -17,7 +17,7 @@ export type Database = {
       projects: {
         Row: {
           category: string
-          columns: Json
+          columns: NonNullable<Json>
           cover_image: string | null
           created_at: string
           district: string | null
@@ -36,9 +36,10 @@ export type Database = {
           type_en: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
-          columns?: Json
+          columns?: NonNullable<Json>
           cover_image?: string | null
           created_at?: string
           district?: string | null
@@ -59,7 +60,7 @@ export type Database = {
         }
         Update: {
           category?: string
-          columns?: Json
+          columns?: NonNullable<Json>
           cover_image?: string | null
           created_at?: string
           district?: string | null
@@ -89,6 +90,7 @@ export type Database = {
           status: string
           updated_rows: number | null
         }
+        ComputedFields: never
         Insert: {
           id?: number
           inserted_rows?: number | null
@@ -113,7 +115,7 @@ export type Database = {
           built_area_m2: string | null
           created_at: string
           dimensions: string | null
-          extra: Json
+          extra: NonNullable<Json>
           features: string | null
           id: string
           manual_fields: string[]
@@ -122,19 +124,20 @@ export type Database = {
           plan_override: string | null
           price: string | null
           project_id: string
-          rooms: Json
+          rooms: NonNullable<Json>
           rooms_locked: boolean
           sort_order: number
           status: string
           unit_number: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           area_m2?: string | null
           built_area_m2?: string | null
           created_at?: string
           dimensions?: string | null
-          extra?: Json
+          extra?: NonNullable<Json>
           features?: string | null
           id?: string
           manual_fields?: string[]
@@ -143,7 +146,7 @@ export type Database = {
           plan_override?: string | null
           price?: string | null
           project_id: string
-          rooms?: Json
+          rooms?: NonNullable<Json>
           rooms_locked?: boolean
           sort_order?: number
           status?: string
@@ -155,7 +158,7 @@ export type Database = {
           built_area_m2?: string | null
           created_at?: string
           dimensions?: string | null
-          extra?: Json
+          extra?: NonNullable<Json>
           features?: string | null
           id?: string
           manual_fields?: string[]
@@ -164,7 +167,7 @@ export type Database = {
           plan_override?: string | null
           price?: string | null
           project_id?: string
-          rooms?: Json
+          rooms?: NonNullable<Json>
           rooms_locked?: boolean
           sort_order?: number
           status?: string
@@ -188,6 +191,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string

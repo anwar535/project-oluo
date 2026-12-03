@@ -12,3 +12,5 @@
 - Keep unified phone constants and mobile conversion in `src/lib/site.ts`, so display and call links cannot drift between public views.
 - Format public price cells with `formatPrice()` and parse price aggregates with `parsePrice()` from `src/lib/property-numbers.ts`, so separator handling stays consistent without rewriting stored data.
 - Strip admin-only columns (sales phases) with `stripAdminOnly()` in the public data loader, so they never reach public pages while the admin reads them directly.
+- The sheet-sync route accepts only the managed cron secret (`authenticateCronRequest`) or a signed-in admin's bearer token; it runs with the service role, so it must never run for an unverified caller.
+- `has_role` answers only for the calling user (`_user_id = auth.uid()`); server code that checks another user's role reads `user_roles` with the admin client instead.

@@ -130,7 +130,7 @@ async function fetchTab(tab: string): Promise<TabResult | null> {
 
 export const Route = createFileRoute("/api/public/hooks/sync-sheet")({
   server: {
-    handlers: { POST: handler, GET: handler },
+    handlers: { POST: ({ request }) => handler(request) },
   },
 });
 
@@ -223,8 +223,28 @@ async function syncProjectsMeta(
   return { updated, errors };
 }
 
-async function handler() {
+// Only the scheduled job (managed cron secret) or a signed-in admin may run the sync.
+async function authorize(
+  request: Request,
+  supabaseAdmin: typeof import("@/integrations/supabase/client.server").supabaseAdmin,
+): Promise<Response | null> {
+  const { authenticateCronRequest } = await import("@/integrations/supabase/cron-auth");
+  const cron = await authenticateCronRequest(request);
+  if (!cron) return null;
+  if (cron.status !== 401) return cron;
+  const token = /^Bearer ([^\s,]+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+  if (!token) return cron;
+  const userId = await supabaseAdmin.auth.getClaims(token).then((r) => r.data?.claims?.sub, () => undefined);
+  if (!userId) return cron;
+  const { data: role } = await supabaseAdmin
+    .from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
+  return role ? null : new Response("Forbidden", { status: 403 });
+}
+
+async function handler(request: Request) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const denied = await authorize(request, supabaseAdmin);
+  if (denied) return denied;
 
   // Throttle public endpoint: skip if last sync finished < 30s ago
   const { data: lastSync } = await supabaseAdmin

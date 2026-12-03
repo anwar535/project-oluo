@@ -29,6 +29,13 @@
       "when": 1796020003678,
       "tag": "0003_english_project_fields_and_plan_policy_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796302750300,
+      "tag": "0004_has_role_self_only",
+      "breakpoints": true
     }
   ]
 }
